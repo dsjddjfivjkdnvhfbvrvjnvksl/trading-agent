@@ -1,0 +1,16 @@
+us_stocks:
+  - AAPL
+  - MSFT
+  - SPY
+indian_stocks:
+  - RELIANCE.NS
+  - TCS.NS
+  - INFY.NS
+forex:
+  - EURUSD=X
+  - USDINR=X
+  - GBPUSD=X
+crypto:
+  - BTC-USD
+  - ETH-USD
+  - SOL-USD

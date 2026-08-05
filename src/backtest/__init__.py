@@ -1,0 +1,1 @@
+"""Vectorized backtesting and reports."""

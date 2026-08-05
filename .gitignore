@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+data/cache/
+artifacts/
+*.egg-info/
+.DS_Store
+codex-run.log
