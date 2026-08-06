@@ -28,3 +28,14 @@ def test_metrics_have_expected_values():
     assert metrics["max_drawdown"] == pytest.approx(-0.01)
     assert metrics["win_rate"] == pytest.approx(2 / 3)
     assert np.isfinite(metrics["sharpe_ratio"])
+
+
+def test_start_cutoff_keeps_prior_signal_for_first_oos_bar():
+    index = pd.date_range("2024-01-01", periods=4)
+    close = pd.Series([100.0, 110.0, 99.0, 108.9], index=index)
+    signal = pd.Series([1.0, -1.0, 1.0, 0.0], index=index)
+    results, _ = run_backtest(close, signal, start=index[1])
+    assert list(results.index) == [index[2], index[3]]
+    # Bar 2 still uses signal from bar 1 even though metrics start after bar 1.
+    assert results["position"].iloc[0] == pytest.approx(-1.0)
+    assert results["strategy_return"].iloc[0] == pytest.approx(0.10)

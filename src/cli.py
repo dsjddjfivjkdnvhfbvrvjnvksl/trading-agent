@@ -50,6 +50,11 @@ def make_parser() -> argparse.ArgumentParser:
     backtest.add_argument("--short-threshold", type=float, default=0.45)
     backtest.add_argument("--transaction-cost-bps", type=float, default=5.0)
     backtest.add_argument("--periods-per-year", type=int, default=252)
+    backtest.add_argument(
+        "--include-insample",
+        action="store_true",
+        help="include the model training window in backtest metrics (inflates results)",
+    )
     return parser
 
 
@@ -73,7 +78,14 @@ def main(argv: list[str] | None = None) -> int:
     features, _ = build_feature_matrix(prices, int(expected.get("horizon", 1)), include_unlabeled=True)
     probabilities = predict_probabilities(features, artifact)
     signals = probabilities_to_positions(probabilities, args.long_threshold, args.short_threshold)
-    results, metrics = run_backtest(prices["close"], signals, args.transaction_cost_bps, args.periods_per_year)
+    # Default: score only after the chronological train cutoff so memorized
+    # in-sample labels cannot inflate Sharpe / total return.
+    oos_start = None if args.include_insample else expected.get("train_end")
+    if oos_start is None and not args.include_insample:
+        print("Warning: model artifact lacks train_end; backtest includes the full sample")
+    results, metrics = run_backtest(
+        prices["close"], signals, args.transaction_cost_bps, args.periods_per_year, start=oos_start,
+    )
     print_report(metrics)
     stem = f"{args.asset_class}_{_slug(args.ticker)}"
     paths = save_report(results.join(probabilities), metrics, args.output_dir, stem)

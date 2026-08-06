@@ -46,7 +46,9 @@ python -m src.cli backtest --asset-class us_stocks --ticker AAPL \
   --transaction-cost-bps 5
 ```
 
-The command prints Sharpe ratio, CAGR, maximum drawdown, win rate, and total return. It saves the full equity series as CSV, an equity plot as PNG, and metrics as JSON under `artifacts/reports/`.
+The command prints Sharpe ratio, CAGR, maximum drawdown, win rate, and total return. It saves the equity series as CSV, an equity plot as PNG, and metrics as JSON under `artifacts/reports/`.
+
+By default, backtest metrics start strictly after the model’s chronological training cutoff (`train_end` stored in the artifact). That prevents in-sample memorization from inflating Sharpe. Pass `--include-insample` only for debugging.
 
 Features at bar *t* only use data available through that close. The generated position is applied starting at bar *t+1*, avoiding same-bar lookahead. Transaction costs are charged on absolute position turnover; changing directly from long to short incurs twice the one-way rate. Daily data defaults to 252 annual periods; for crypto’s seven-day market, pass `--periods-per-year 365`.
 
