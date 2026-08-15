@@ -9,13 +9,19 @@ import matplotlib.pyplot as plt
 import pandas as pd
 
 
+def _pct(value: float) -> str:
+    if value != value:  # NaN
+        return "n/a"
+    return f"{value:.2%}"
+
+
 def print_report(metrics: dict[str, float]) -> None:
     print("Backtest performance")
     print(f"  Sharpe ratio: {metrics['sharpe_ratio']:.3f}")
-    print(f"  CAGR:         {metrics['cagr']:.2%}")
-    print(f"  Max drawdown: {metrics['max_drawdown']:.2%}")
-    print(f"  Win rate:     {metrics['win_rate']:.2%}")
-    print(f"  Total return: {metrics['total_return']:.2%}")
+    print(f"  CAGR:         {_pct(metrics['cagr'])}")
+    print(f"  Max drawdown: {_pct(metrics['max_drawdown'])}")
+    print(f"  Win rate:     {_pct(metrics['win_rate'])}")
+    print(f"  Total return: {_pct(metrics['total_return'])}")
 
 
 def save_report(results: pd.DataFrame, metrics: dict[str, float], output_dir: str | Path, stem: str) -> dict[str, Path]:

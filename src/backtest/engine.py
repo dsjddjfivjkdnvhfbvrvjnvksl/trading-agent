@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
 import pandas as pd
 
 
@@ -10,17 +11,25 @@ def performance_metrics(returns: pd.Series, periods_per_year: int = 252) -> dict
     if returns.empty:
         raise ValueError("Cannot calculate metrics for an empty return series")
     equity = (1 + returns).cumprod()
-    years = len(returns) / periods_per_year
+    if isinstance(returns.index, pd.DatetimeIndex) and len(returns) >= 2:
+        years = max((returns.index[-1] - returns.index[0]).days / 365.25, 1 / periods_per_year)
+    else:
+        years = len(returns) / periods_per_year
     total = float(equity.iloc[-1])
-    cagr = total ** (1 / years) - 1 if years > 0 and total > 0 else -1.0
+    if years > 0 and total > 0:
+        cagr = total ** (1 / years) - 1
+    else:
+        cagr = float("nan")
     std = returns.std(ddof=1)
     sharpe = math.sqrt(periods_per_year) * returns.mean() / std if std > 0 else 0.0
     drawdown = equity / equity.cummax() - 1
     active = returns.ne(0)
     win_rate = returns[active].gt(0).mean() if active.any() else 0.0
     return {
-        "sharpe_ratio": float(sharpe), "cagr": float(cagr),
-        "max_drawdown": float(drawdown.min()), "win_rate": float(win_rate),
+        "sharpe_ratio": float(sharpe),
+        "cagr": float(cagr) if np.isfinite(cagr) else float("nan"),
+        "max_drawdown": float(drawdown.min()),
+        "win_rate": float(win_rate),
         "total_return": total - 1,
     }
 
@@ -34,14 +43,17 @@ def run_backtest(
 ) -> tuple[pd.DataFrame, dict[str, float]]:
     """Vectorized close-to-close backtest; signals become positions next bar.
 
-    When ``start`` is set, full-history positions are still computed (so the first
-    evaluated bar can inherit the prior signal), but metrics and the returned
-    equity curve are restricted to bars strictly after ``start``. Use this to
-    exclude the model training window and avoid in-sample contamination.
+    Missing signals are treated as flat so calendar gaps do not stretch
+    ``pct_change`` across dropped bars. When ``start`` is set, full-history
+    positions are still computed (so the first evaluated bar can inherit the
+    prior signal), but metrics and the returned equity curve are restricted to
+    bars strictly after ``start``.
     """
     if transaction_cost_bps < 0:
         raise ValueError("transaction_cost_bps cannot be negative")
-    aligned = pd.concat([close.rename("close"), signals.rename("signal")], axis=1).dropna()
+    aligned = pd.DataFrame({"close": close})
+    aligned["signal"] = signals.reindex(close.index).fillna(0.0)
+    aligned = aligned.dropna(subset=["close"])
     if len(aligned) < 2:
         raise ValueError("At least two aligned price/signal rows are required")
     aligned["asset_return"] = aligned["close"].pct_change().fillna(0.0)

@@ -4,6 +4,7 @@ import argparse
 import json
 from pathlib import Path
 import re
+import warnings
 
 from src.backtest.engine import run_backtest
 from src.backtest.report import print_report, save_report
@@ -17,6 +18,11 @@ from src.strategy.signal_strategy import probabilities_to_positions
 
 def _slug(value: str) -> str:
     return re.sub(r"[^A-Za-z0-9_.-]+", "_", value)
+
+
+def default_periods_per_year(asset_class: str) -> int:
+    """Crypto trades every calendar day; equity/FX use the ~252 trading-day year."""
+    return 365 if asset_class == "crypto" else 252
 
 
 def artifact_path(model_dir: str, asset_class: str, ticker: str) -> Path:
@@ -49,7 +55,12 @@ def make_parser() -> argparse.ArgumentParser:
     backtest.add_argument("--long-threshold", type=float, default=0.55)
     backtest.add_argument("--short-threshold", type=float, default=0.45)
     backtest.add_argument("--transaction-cost-bps", type=float, default=5.0)
-    backtest.add_argument("--periods-per-year", type=int, default=252)
+    backtest.add_argument(
+        "--periods-per-year",
+        type=int,
+        default=None,
+        help="annualization periods (default: 365 for crypto, 252 otherwise)",
+    )
     backtest.add_argument(
         "--include-insample",
         action="store_true",
@@ -64,10 +75,26 @@ def main(argv: list[str] | None = None) -> int:
     prices = load_ohlcv(args.ticker, args.start, args.end, args.interval, args.cache_dir, args.refresh)
     path = artifact_path(args.model_dir, args.asset_class, args.ticker)
     if args.command == "train":
+        if args.horizon != 1:
+            warnings.warn(
+                "horizon>1 labels multi-day direction while the daily signal strategy "
+                "holds only one bar; prefer --horizon 1 for consistent objectives",
+                UserWarning,
+                stacklevel=1,
+            )
         features, labels = build_feature_matrix(prices, args.horizon)
-        metrics = train_classifier(features, labels, path, args.test_fraction, metadata={
-            "asset_class": args.asset_class, "ticker": args.ticker, "horizon": args.horizon,
-        })
+        metrics = train_classifier(
+            features,
+            labels,
+            path,
+            args.test_fraction,
+            metadata={
+                "asset_class": args.asset_class,
+                "ticker": args.ticker,
+                "horizon": args.horizon,
+            },
+            horizon=args.horizon,
+        )
         print(json.dumps(metrics, indent=2))
         print(f"Saved model: {path}")
         return 0
@@ -83,8 +110,9 @@ def main(argv: list[str] | None = None) -> int:
     oos_start = None if args.include_insample else expected.get("train_end")
     if oos_start is None and not args.include_insample:
         print("Warning: model artifact lacks train_end; backtest includes the full sample")
+    periods = args.periods_per_year or default_periods_per_year(args.asset_class)
     results, metrics = run_backtest(
-        prices["close"], signals, args.transaction_cost_bps, args.periods_per_year, start=oos_start,
+        prices["close"], signals, args.transaction_cost_bps, periods, start=oos_start,
     )
     print_report(metrics)
     stem = f"{args.asset_class}_{_slug(args.ticker)}"

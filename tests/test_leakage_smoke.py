@@ -41,7 +41,9 @@ def test_oos_backtest_is_consistent_with_near_random_accuracy(tmp_path: Path):
 
     artifact = load_artifact(artifact_path)
     train_end = artifact["metadata"]["train_end"]
-    probabilities = predict_probabilities(features, artifact)
+    # Predict on unlabeled-inclusive features so signal index covers the price series.
+    features_full, _ = build_feature_matrix(prices, include_unlabeled=True)
+    probabilities = predict_probabilities(features_full, artifact)
     signals = probabilities_to_positions(probabilities)
 
     # Including the training window reproduces the original red-flag pattern:

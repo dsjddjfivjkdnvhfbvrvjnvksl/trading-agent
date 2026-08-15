@@ -50,7 +50,9 @@ The command prints Sharpe ratio, CAGR, maximum drawdown, win rate, and total ret
 
 By default, backtest metrics start strictly after the model’s chronological training cutoff (`train_end` stored in the artifact). That prevents in-sample memorization from inflating Sharpe. Pass `--include-insample` only for debugging.
 
-Features at bar *t* only use data available through that close. The generated position is applied starting at bar *t+1*, avoiding same-bar lookahead. Transaction costs are charged on absolute position turnover; changing directly from long to short incurs twice the one-way rate. Daily data defaults to 252 annual periods; for crypto’s seven-day market, pass `--periods-per-year 365`.
+Features at bar *t* only use data available through that close. The generated position is applied starting at bar *t+1*, avoiding same-bar lookahead. Transaction costs are charged on absolute position turnover; changing directly from long to short incurs twice the one-way rate. Annualization defaults to **365** periods for crypto and **252** otherwise; override with `--periods-per-year`.
+
+Training purges the last `--horizon` rows before the holdout so forward labels cannot peek into the test window. Open-ended downloads (`--end` omitted) refresh the parquet cache once per UTC day. Forex pairs with zero Yahoo volume keep a zero `volume_change` feature instead of dropping every row.
 
 ## Tests
 

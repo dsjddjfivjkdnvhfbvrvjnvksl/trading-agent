@@ -13,6 +13,14 @@ def rsi(close: pd.Series, period: int = 14) -> pd.Series:
     return result.fillna(100.0).where(gain.ne(0), 0.0)
 
 
+def _volume_change(volume: pd.Series) -> pd.Series:
+    """Causal volume change; zero when volume is mostly missing/zero (e.g. FX)."""
+    if volume.empty or float(volume.max()) <= 0 or (volume == 0).mean() > 0.5:
+        return pd.Series(0.0, index=volume.index, dtype=float)
+    change = volume.replace(0, np.nan).pct_change()
+    return change.fillna(0.0)
+
+
 def build_indicators(ohlcv: pd.DataFrame) -> pd.DataFrame:
     """Create causal indicators; every row uses only current/past observations."""
     close = ohlcv["close"]
@@ -32,5 +40,5 @@ def build_indicators(ohlcv: pd.DataFrame) -> pd.DataFrame:
     result["macd_ratio"] = macd / close
     result["macd_signal_ratio"] = macd.ewm(span=9, adjust=False).mean() / close
     result["range_ratio"] = (ohlcv["high"] - ohlcv["low"]) / close
-    result["volume_change"] = ohlcv["volume"].replace(0, np.nan).pct_change()
+    result["volume_change"] = _volume_change(ohlcv["volume"])
     return result.replace([np.inf, -np.inf], np.nan)

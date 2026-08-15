@@ -54,6 +54,12 @@ trading-agent/
 - No hyperparameter tuning automation (keep model config simple/explicit).
 - No real-time streaming data.
 
+## Implementation notes (post-review)
+- Models are trained **per ticker** (artifact under `artifacts/models/<asset-class>/`), not one shared model per asset class.
+- Crypto data uses yfinance (`BTC-USD`, etc.); ccxt is deferred.
+- Leakage controls: causal features, next-bar position shift, OOS `train_end` cutoff, and a horizon embargo at the train/test boundary.
+- Zero-volume series (typical FX) keep `volume_change=0` so training does not collapse.
+
 ## Handoff
 - Codex CLI: implement this plan fully — real, working code, not stubs.
   Runnable via `pip install -r requirements.txt` then the CLI commands above.
